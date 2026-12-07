@@ -172,28 +172,38 @@ st.markdown("""
 # --------------------------------------------------
 
 def get_supabase():
-    if "supabase_client" not in st.session_state:
-        try:
-            url = st.secrets["SUPABASE_URL"]
-            key = st.secrets["SUPABASE_KEY"]
+    try:
+        url = st.secrets["SUPABASE_URL"]
+        key = st.secrets["SUPABASE_KEY"]
+    except Exception as e:
+        st.error("Fehler beim Lesen der Secrets:")
+        st.code(f"{type(e).__name__}: {e}")
+        st.stop()
 
-            client = create_client(url, key)
+    try:
+        client = create_client(url, key)
+    except Exception as e:
+        st.error("Fehler beim Erstellen der Supabase-Verbindung:")
+        st.code(f"{type(e).__name__}: {e}")
+        st.stop()
 
-            # Unsichtbare anonyme Anmeldung:
-            # Nutzer müssen weder E-Mail noch Passwort eingeben.
-            client.auth.sign_in_anonymously()
+    try:
+        response = client.auth.sign_in_anonymously()
 
-            st.session_state.supabase_client = client
-
-        except Exception as e:
-            st.error(
-                "Die Verbindung zu Supabase konnte nicht hergestellt "
-                "werden. Bitte überprüfe die Secrets und aktiviere "
-                "anonyme Anmeldungen in Supabase."
-            )
+        if not response.user:
+            st.error("Supabase hat keinen anonymen Nutzer zurückgegeben.")
             st.stop()
 
-    return st.session_state.supabase_client
+        st.session_state.supabase_client = client
+        st.session_state.anonymous_user_id = response.user.id
+
+        return client
+
+    except Exception as e:
+        st.error("Fehler bei der anonymen Anmeldung:")
+        st.code(f"{type(e).__name__}: {e}")
+        st.stop()
+
 
 
 sb = get_supabase()
